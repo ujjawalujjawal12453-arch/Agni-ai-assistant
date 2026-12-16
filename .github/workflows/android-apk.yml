@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   build-apk:
@@ -82,3 +82,8 @@ jobs:
           path: android/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 14
+
+      - name: Publish APK for direct download
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "debug-${GITHUB_RUN_NUMBER}" android/app/build/outputs/apk/debug/app-debug.apk --repo "${GITHUB_REPOSITORY}" --title "Mindmint Android debug APK #${GITHUB_RUN_NUMBER}" --notes "Automated debug-signed testing build from commit ${GITHUB_SHA}. Not intended for Play Store release." --latest=false
