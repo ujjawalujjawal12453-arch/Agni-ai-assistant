@@ -27,7 +27,7 @@ npm run build
 
 ## Android APK
 
-The app is wrapped with Capacitor for Android. With **JDK 17** and Android SDK **platform 35 / build-tools 35.0.0** installed, build a locally installable debug APK with:
+The app is wrapped with Capacitor for Android. With **JDK 21** and Android SDK **platform 35 / build-tools 35.0.0** installed, build a locally installable debug APK with:
 
 ```bash
 npm run android:apk
