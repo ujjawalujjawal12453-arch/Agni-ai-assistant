@@ -25,6 +25,16 @@ npm run build
 - **PWA shell** so the web experience can be installed on supported devices.
 - **Optional Supabase wiring** for Google/anonymous Auth, player presence/events, and an admin-only aggregate RPC.
 
+## Android APK
+
+The app is wrapped with Capacitor for Android. With **JDK 17** and Android SDK **platform 35 / build-tools 35.0.0** installed, build a locally installable debug APK with:
+
+```bash
+npm run android:apk
+```
+
+Output: `android/app/build/outputs/apk/debug/app-debug.apk`. The `android:apk` build uses Android's debug signing key for testing; it is not a Play Store release. For release distribution, configure your own private signing key in the build environment and never commit it. The GitHub Actions workflow also builds and uploads the debug APK on pushes to this branch.
+
 ## Demo vs. production
 
 This checkout is a **front-end MVP**, not a launched or monetized game. When no backend is configured, the dashboard explicitly shows **sample preview** metrics. Login, ad breaks, coins, invites, and player lists are demo UI; client-side balances and referral claims are not authoritative. A client-only app must not be used to issue valuable rewards.
