@@ -86,4 +86,27 @@ jobs:
       - name: Publish APK for direct download
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "debug-${GITHUB_RUN_NUMBER}" android/app/build/outputs/apk/debug/app-debug.apk --repo "${GITHUB_REPOSITORY}" --title "Mindmint Android debug APK #${GITHUB_RUN_NUMBER}" --notes "Automated debug-signed testing build from commit ${GITHUB_SHA}. Not intended for Play Store release." --latest=false
+        shell: bash
+        run: |
+          set +e
+          gh release create "debug-${GITHUB_RUN_NUMBER}" \
+            android/app/build/outputs/apk/debug/app-debug.apk \
+            --repo "${GITHUB_REPOSITORY}" \
+            --target "${GITHUB_SHA}" \
+            --title "Mindmint Android debug APK #${GITHUB_RUN_NUMBER}" \
+            --notes "Automated debug-signed testing build from commit ${GITHUB_SHA}. Not intended for Play Store release." \
+            --prerelease > "$RUNNER_TEMP/release-publish.log" 2>&1
+          result=$?
+          cat "$RUNNER_TEMP/release-publish.log"
+          if [ "$result" -ne 0 ]; then
+            {
+              echo '## GitHub release publish error'
+              echo '```text'
+              cat "$RUNNER_TEMP/release-publish.log"
+              echo '```'
+            } >> "$GITHUB_STEP_SUMMARY"
+            while IFS= read -r line; do
+              printf '::error::%s\n' "${line:0:500}"
+            done < "$RUNNER_TEMP/release-publish.log"
+          fi
+          exit "$result"
