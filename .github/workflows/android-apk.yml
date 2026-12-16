@@ -52,15 +52,24 @@ jobs:
           ./gradlew --no-daemon assembleDebug --stacktrace > "$RUNNER_TEMP/gradle-build.log" 2>&1
           result=$?
           if [ "$result" -ne 0 ]; then
+            if grep -q '^FAILURE:' "$RUNNER_TEMP/gradle-build.log"; then
+              sed -n '/^FAILURE:/,/^\* Try:/p' "$RUNNER_TEMP/gradle-build.log" | head -n 25 > "$RUNNER_TEMP/gradle-summary.txt"
+            else
+              grep -Ei 'error|failed|exception|could not' "$RUNNER_TEMP/gradle-build.log" | head -n 20 > "$RUNNER_TEMP/gradle-summary.txt"
+            fi
             {
-              echo '## Gradle build output (last 80 lines)'
+              echo '## Gradle build failure summary'
               echo '```text'
-              tail -n 80 "$RUNNER_TEMP/gradle-build.log"
+              cat "$RUNNER_TEMP/gradle-summary.txt"
+              echo '```'
+              echo '## Gradle build output (last 60 lines)'
+              echo '```text'
+              tail -n 60 "$RUNNER_TEMP/gradle-build.log"
               echo '```'
             } >> "$GITHUB_STEP_SUMMARY"
-            tail -n 35 "$RUNNER_TEMP/gradle-build.log" | while IFS= read -r line; do
+            while IFS= read -r line; do
               printf '::error::%s\n' "${line:0:500}"
-            done
+            done < "$RUNNER_TEMP/gradle-summary.txt"
           else
             tail -n 20 "$RUNNER_TEMP/gradle-build.log"
           fi
