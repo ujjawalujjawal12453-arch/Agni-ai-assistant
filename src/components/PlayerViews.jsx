@@ -1,7 +1,7 @@
 import React from 'react';
 import {
   ArrowRight, ArrowUpRight, Check, CheckCircle2, ChevronRight, CircleHelp, Coins,
-  Crown, Gift, LockKeyhole, Share2, Sparkles, Target, Trophy, Users, Zap,
+  Crown, Gift, LockKeyhole, Share2, Sparkles, Star, Target, Trophy, Users, Zap,
 } from 'lucide-react';
 import { puzzles } from '../data/puzzles.js';
 
