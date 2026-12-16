@@ -1,5 +1,26 @@
 apply plugin: 'com.android.application'
 
+def releaseKeystorePath = System.getenv('ANDROID_RELEASE_KEYSTORE_PATH')
+def releaseStorePassword = System.getenv('ANDROID_RELEASE_STORE_PASSWORD')
+def releaseKeyAlias = System.getenv('ANDROID_RELEASE_KEY_ALIAS')
+def releaseKeyPassword = System.getenv('ANDROID_RELEASE_KEY_PASSWORD')
+def hasReleaseSigning = [releaseKeystorePath, releaseStorePassword, releaseKeyAlias, releaseKeyPassword]
+        .every { it != null && !it.trim().isEmpty() }
+def androidAppProject = project
+
+gradle.taskGraph.whenReady { taskGraph ->
+    def releaseVariantRequested = taskGraph.allTasks.any { task ->
+        task.project == androidAppProject && task.name.toLowerCase().contains('release')
+    }
+    if (releaseVariantRequested && !hasReleaseSigning) {
+        throw new GradleException(
+                'Release APK signing is not configured. Set ANDROID_RELEASE_KEYSTORE_PATH, ' +
+                'ANDROID_RELEASE_STORE_PASSWORD, ANDROID_RELEASE_KEY_ALIAS, and ' +
+                'ANDROID_RELEASE_KEY_PASSWORD.'
+        )
+    }
+}
+
 android {
     namespace "com.mindmint.puzzleclub"
     compileSdk rootProject.ext.compileSdkVersion
@@ -16,8 +37,22 @@ android {
             ignoreAssetsPattern '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
         }
     }
+    signingConfigs {
+        if (hasReleaseSigning) {
+            release {
+                storeFile file(releaseKeystorePath)
+                storeType 'PKCS12'
+                storePassword releaseStorePassword
+                keyAlias releaseKeyAlias
+                keyPassword releaseKeyPassword
+            }
+        }
+    }
     buildTypes {
         release {
+            if (hasReleaseSigning) {
+                signingConfig signingConfigs.release
+            }
             minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
         }

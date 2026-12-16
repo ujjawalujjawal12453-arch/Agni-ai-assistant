@@ -25,15 +25,17 @@ npm run build
 - **PWA shell** so the web experience can be installed on supported devices.
 - **Optional Supabase wiring** for Google/anonymous Auth, player presence/events, and an admin-only aggregate RPC.
 
-## Android APK
+## Android release APK (sideload)
 
-The app is wrapped with Capacitor for Android. With **JDK 21** and Android SDK **platform 35 / build-tools 35.0.0** installed, build a locally installable debug APK with:
+The Capacitor Android project includes Mindmint launcher icons and branded splash screens. Build a **release-signed, installable APK** with **JDK 21** and Android SDK **platform 35 / build-tools 35.0.0**:
 
 ```bash
 npm run android:apk
 ```
 
-Output: `android/app/build/outputs/apk/debug/app-debug.apk`. The `android:apk` build uses Android's debug signing key for testing; it is not a Play Store release. For release distribution, configure your own private signing key in the build environment and never commit it. The GitHub Actions workflow also builds and uploads the debug APK on pushes to this branch.
+Output: `android/app/build/outputs/apk/release/app-release.apk`. A release signing key is required; set `ANDROID_RELEASE_KEYSTORE_PATH`, `ANDROID_RELEASE_STORE_PASSWORD`, `ANDROID_RELEASE_KEY_ALIAS`, and `ANDROID_RELEASE_KEY_PASSWORD` in the build environment. Never commit the keystore or passwords. The hosted workflow expects the corresponding GitHub Actions secrets `ANDROID_RELEASE_KEYSTORE_BASE64`, `ANDROID_RELEASE_STORE_PASSWORD`, `ANDROID_RELEASE_KEY_ALIAS`, and `ANDROID_RELEASE_KEY_PASSWORD`; after those are configured, run the **Build signed Android APK** workflow manually to publish a sideload prerelease.
+
+This APK is signed with a private sideload key, not a Google Play upload key. Keep a secure backup of that key: every future update must use the same signing identity. Android will not install it over the earlier debug-signed build; uninstall the debug version first (which may remove its local app data), then install the release APK.
 
 ## Demo vs. production
 

@@ -1,9 +1,6 @@
-name: Build Android APK
+name: Build signed Android APK
 
 on:
-  push:
-    branches:
-      - arena/f9f6ab1f-agni-ai-assistant
   workflow_dispatch:
 
 permissions:
@@ -11,7 +8,7 @@ permissions:
 
 jobs:
   build-apk:
-    name: Build debug APK
+    name: Build release APK
     runs-on: ubuntu-latest
     steps:
       - name: Check out source
@@ -44,12 +41,39 @@ jobs:
           npm run build
           npx cap sync android
 
-      - name: Assemble debug APK
+      - name: Configure release signing
+        shell: bash
+        env:
+          ANDROID_RELEASE_KEYSTORE_BASE64: ${{ secrets.ANDROID_RELEASE_KEYSTORE_BASE64 }}
+          ANDROID_RELEASE_STORE_PASSWORD: ${{ secrets.ANDROID_RELEASE_STORE_PASSWORD }}
+          ANDROID_RELEASE_KEY_ALIAS: ${{ secrets.ANDROID_RELEASE_KEY_ALIAS }}
+          ANDROID_RELEASE_KEY_PASSWORD: ${{ secrets.ANDROID_RELEASE_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          for name in ANDROID_RELEASE_KEYSTORE_BASE64 ANDROID_RELEASE_STORE_PASSWORD ANDROID_RELEASE_KEY_ALIAS ANDROID_RELEASE_KEY_PASSWORD; do
+            if [[ -z "${!name}" ]]; then
+              echo "::error::Required GitHub Actions secret $name is not configured."
+              exit 1
+            fi
+          done
+          keystore="$RUNNER_TEMP/mindmint-release-key.p12"
+          printf '%s' "$ANDROID_RELEASE_KEYSTORE_BASE64" | base64 --decode > "$keystore"
+          chmod 600 "$keystore"
+          keytool -list -keystore "$keystore" -storetype PKCS12 \
+            -storepass "$ANDROID_RELEASE_STORE_PASSWORD" \
+            -alias "$ANDROID_RELEASE_KEY_ALIAS" >/dev/null
+          echo "ANDROID_RELEASE_KEYSTORE_PATH=$keystore" >> "$GITHUB_ENV"
+
+      - name: Assemble signed release APK
         working-directory: android
         shell: bash
+        env:
+          ANDROID_RELEASE_STORE_PASSWORD: ${{ secrets.ANDROID_RELEASE_STORE_PASSWORD }}
+          ANDROID_RELEASE_KEY_ALIAS: ${{ secrets.ANDROID_RELEASE_KEY_ALIAS }}
+          ANDROID_RELEASE_KEY_PASSWORD: ${{ secrets.ANDROID_RELEASE_KEY_PASSWORD }}
         run: |
           set +e
-          ./gradlew --no-daemon assembleDebug --stacktrace > "$RUNNER_TEMP/gradle-build.log" 2>&1
+          ./gradlew --no-daemon assembleRelease --stacktrace > "$RUNNER_TEMP/gradle-build.log" 2>&1
           result=$?
           if [ "$result" -ne 0 ]; then
             if grep -q '^FAILURE:' "$RUNNER_TEMP/gradle-build.log"; then
@@ -75,26 +99,34 @@ jobs:
           fi
           exit "$result"
 
-      - name: Upload APK
+      - name: Verify APK signature and package
+        shell: bash
+        run: |
+          apk="android/app/build/outputs/apk/release/app-release.apk"
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose --print-certs "$apk"
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$apk" | grep -F "package: name='com.mindmint.puzzleclub'"
+          sha256sum "$apk"
+
+      - name: Upload release APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: mindmint-debug-apk
-          path: android/app/build/outputs/apk/debug/app-debug.apk
+          name: mindmint-release-apk
+          path: android/app/build/outputs/apk/release/app-release.apk
           if-no-files-found: error
           retention-days: 14
 
-      - name: Publish APK for direct download
+      - name: Publish sideload APK prerelease
         env:
           GH_TOKEN: ${{ github.token }}
         shell: bash
         run: |
           set +e
-          gh release create "debug-${GITHUB_RUN_NUMBER}" \
-            android/app/build/outputs/apk/debug/app-debug.apk \
+          gh release create "sideload-${GITHUB_RUN_NUMBER}" \
+            android/app/build/outputs/apk/release/app-release.apk \
             --repo "${GITHUB_REPOSITORY}" \
             --target "${GITHUB_SHA}" \
-            --title "Mindmint Android debug APK #${GITHUB_RUN_NUMBER}" \
-            --notes "Automated debug-signed testing build from commit ${GITHUB_SHA}. Not intended for Play Store release." \
+            --title "Mindmint Puzzle Club signed APK #${GITHUB_RUN_NUMBER}" \
+            --notes "Release-signed APK for direct Android installation, built from ${GITHUB_SHA}. This sideload signing key is not a Google Play upload key. Keep the matching private keystore safe for future updates." \
             --prerelease > "$RUNNER_TEMP/release-publish.log" 2>&1
           result=$?
           cat "$RUNNER_TEMP/release-publish.log"
