@@ -46,7 +46,25 @@ jobs:
 
       - name: Assemble debug APK
         working-directory: android
-        run: ./gradlew --no-daemon assembleDebug
+        shell: bash
+        run: |
+          set +e
+          ./gradlew --no-daemon assembleDebug --stacktrace > "$RUNNER_TEMP/gradle-build.log" 2>&1
+          result=$?
+          if [ "$result" -ne 0 ]; then
+            {
+              echo '## Gradle build output (last 80 lines)'
+              echo '```text'
+              tail -n 80 "$RUNNER_TEMP/gradle-build.log"
+              echo '```'
+            } >> "$GITHUB_STEP_SUMMARY"
+            tail -n 35 "$RUNNER_TEMP/gradle-build.log" | while IFS= read -r line; do
+              printf '::error::%s\n' "${line:0:500}"
+            done
+          else
+            tail -n 20 "$RUNNER_TEMP/gradle-build.log"
+          fi
+          exit "$result"
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
