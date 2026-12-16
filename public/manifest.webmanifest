@@ -1,0 +1,14 @@
+{
+  "name": "Mindmint Puzzle Club",
+  "short_name": "Mindmint",
+  "description": "A little daily brain workout. Play 50 bite-sized puzzles and build your streak.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#f6f7fb",
+  "theme_color": "#f6f7fb",
+  "icons": [
+    { "src": "/brand-icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }
+  ]
+}
